@@ -12,6 +12,7 @@ use Exporter;
 our @ISA = qw( Exporter );
 our @EXPORT_OK = qw( daemon ready suicide voidstd );
 
+use Config ();
 use Encode ();
 use File::Spec;
 use IO::Select;
@@ -42,8 +43,8 @@ sub suicide
 	my $sig = $status & 127;
 
 	if ($sig) {
-		my @names = split ' ', $Config{sig_name};
-		my @nums  = split ' ', $Config{sig_num};
+		my @names = split ' ', $Config::Config{sig_name};
+		my @nums  = split ' ', $Config::Config{sig_num};
 		my %names;  @names{@nums} = @names;
 
 		unless ($sig == POSIX::SIGKILL() ||
