@@ -10,7 +10,7 @@ use warnings;
 
 use Exporter;
 our @ISA = qw( Exporter );
-our @EXPORT_OK = qw( daemon ready voidstd );
+our @EXPORT_OK = qw( daemon ready suicide voidstd );
 
 use Encode ();
 use File::Spec;
@@ -105,11 +105,10 @@ sub daemon (&)
 
 	if ($failed) {
 		waitpid $kid, 0;
+		return undef;
 	} else {
-		$? = 0;
+		return $kid;
 	}
-
-	return $?;
 
 CHLD:
 	close $ready;
