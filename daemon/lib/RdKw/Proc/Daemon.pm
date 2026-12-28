@@ -18,7 +18,7 @@ use IO::Select;
 use RdKw::I18N::CodeSets;
 use POSIX ();
 
-use constant PIPESIZE => 4096;
+use constant BUFSIZ => 4096;
 
 sub voidstd
 {
@@ -78,7 +78,7 @@ sub daemon (&)
 
 	while ($sel->count) {
 		for my $fh ($sel->can_read) {
-			my $n = sysread($fh, $buf{$fh}, PIPESIZE(),
+			my $n = sysread($fh, $buf{$fh}, BUFSIZ(),
 				length $buf{$fh});
 			defined $n or die $cs->tagmsg($me => $cs->diag(
 				'sysread(%s): %m',
