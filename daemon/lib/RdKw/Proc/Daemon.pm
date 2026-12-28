@@ -109,7 +109,7 @@ sub daemon (&)
 		$? = 0;
 	}
 	$! = 0;
-	suicide;
+	goto &suicide;
 
 CHLD:
 	close $ready;
@@ -139,7 +139,7 @@ CHLD:
 		}
 	}
 
-	suicide;
+	goto &suicide;
 }
 
 sub ready
