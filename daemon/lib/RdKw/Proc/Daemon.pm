@@ -108,6 +108,12 @@ sub daemon (&)
 	suicide;
 
 CHLD:
+	close $ready;
+	close $error;
+
+	POSIX::setsid() != -1
+		or die $cs->tagmsg($me => $cs->diag('setsid: %m'));
+
 	$SIG{__DIE__} = sub {
 		{
 			local $!;
