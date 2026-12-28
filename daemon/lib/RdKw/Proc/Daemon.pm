@@ -10,10 +10,11 @@ use warnings;
 
 use Exporter;
 our @ISA = qw( Exporter );
-our @EXPORT_OK = qw( daemon ready suicide voidstd );
+our @EXPORT_OK = qw( daemon pidfile ready suicide voidstd );
 
 use Config ();
 use Encode ();
+use Fcntl ();
 use File::Spec;
 use IO::Select;
 use RdKw::I18N::CodeSets;
@@ -174,6 +175,37 @@ sub ready
 	close READY;
 	close ERROR;
 	delete $SIG{__WARN__};
+}
+
+# pidfile!
+#
+# flock magic by Anthropic Claude (web)
+sub pidfile
+{
+	my $me = 'pidfile';
+	my $cs = RdKw::I18N::CodeSets->locale;
+	my ($file) = @_;
+
+	# Do not use '>', or we would wipe the running
+	# daemon's pid before we obtain the lock.
+	open my $fh, '+>>', $cs->to_fs($file)
+		or die $cs->tagmsg($me => $cs->diag('open(%Q): %m', $file));
+
+	unless (flock $fh, Fcntl::LOCK_EX() | Fcntl::LOCK_NB()) {
+		die $cs->tagmsg($me => $cs->diag('flock(%Q): %m', $file))
+			unless $!{EWOULDBLOCK};
+		seek $fh, 0, 0;
+		my $pid = <$fh>;
+		defined $pid ? chomp $pid : ($pid = '?');
+		die $cs->tagmsg($me => "already running (pid $pid)");
+	}
+
+	truncate $fh, 0
+		and print $fh "$$\n"
+		and $fh->flush
+		or die $cs->tagmsg($me => $cs->diag('write(%Q): %m', $file));
+
+	$fh;
 }
 
 1;
