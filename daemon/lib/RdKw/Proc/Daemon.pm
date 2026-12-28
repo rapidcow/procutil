@@ -28,21 +28,23 @@ sub voidstd
 	open my $void, '+<', File::Spec->devnull
 		or die $cs->tagmsg($me => $cs->diag('open(/dev/null): %m'));
 	open STDIN, '<&', $void
-		or die $cs->tagmsg($me => $cs->diag('dup(STDIN, /dev/null): %m'));
+		or die $cs->tagmsg($me => $cs->diag('dup(/dev/null, STDIN): %m'));
 	# Suppress meaningless "Wide character in %s" warnings;
 	# these are void streams anyways, be it bytes or runes.
 	open STDOUT, '>&:utf8', $void
-		or die $cs->tagmsg($me => $cs->diag('dup(STDOUT, /dev/null): %m'));
+		or die $cs->tagmsg($me => $cs->diag('dup(/dev/null, STDOUT): %m'));
 	open STDERR, '>&:utf8', $void
-		or die $cs->tagmsg($me => $cs->diag('dup(STDERR, /dev/null): %m'));
+		or die $cs->tagmsg($me => $cs->diag('dup(/dev/null, STDERR): %m'));
 }
 
 sub suicide
 {
 	my $status = @_ ? shift : $?;
-	my $sig = $status & 127;
 
-	if ($sig) {
+	# system() sets $? to -1 on exec failure.
+	# In that case we should not try to look for
+	# a signal, and just die.
+	if ($status > 0 && ( my $sig = $status & 127 )) {
 		my @names = split ' ', $Config::Config{sig_name};
 		my @nums  = split ' ', $Config::Config{sig_num};
 		my %names;  @names{@nums} = @names;
@@ -162,6 +164,8 @@ CHLD:
 		}
 	}
 
+	exit $! if $!;
+	@_ = ($ok ? 0 : $? || 255 << 8);
 	goto &suicide;
 }
 
