@@ -1,0 +1,135 @@
+# named for CPAN Proc::Daemon
+#
+# (eh like, i don't want to use it?  I prefer
+# to have my own pre-fork code :/)
+
+package RdKw::Proc::Daemon;
+
+use strict;
+use warnings;
+
+use Exporter;
+our @ISA = qw( Exporter );
+our @EXPORT_OK = qw( daemon ready voidstd );
+
+use Encode ();
+use File::Spec;
+use IO::Select;
+use RdKw::I18N::CodeSets;
+use POSIX ();
+
+use constant PIPESIZE => 4096;
+
+sub voidstd
+{
+	my $me = 'voidstd';
+	my $cs = RdKw::I18N::CodeSets->locale;
+	open my $void, '+<', File::Spec->devnull
+		or die $cs->tagmsg($me => $cs->diag('open(/dev/null): %m'));
+	open STDIN, '<&', $void
+		or die $cs->tagmsg($me => $cs->diag('dup(STDIN, /dev/null): %m'));
+	open STDOUT, '>&', $void
+		or die $cs->tagmsg($me => $cs->diag('dup(STDOUT, /dev/null): %m'));
+	open STDERR, '>&', $void
+		or die $cs->tagmsg($me => $cs->diag('dup(STDERR, /dev/null): %m'));
+}
+
+sub suicide
+{
+	exit $! if $!;
+	POSIX::raise($? & 127) if $? & 127;
+	exit $? << 8;
+}
+
+sub daemon (&)
+{
+	my $me = 'daemon';
+	my $cs = RdKw::I18N::CodeSets->locale;
+	my ($code) = @_;
+
+	pipe my $ready, READY or die $cs->tagmsg($me, $cs->diag('pipe READY: %m'));
+	pipe my $error, ERROR or die $cs->tagmsg($me, $cs->diag('pipe ERROR: %m'));
+
+	# text stream!
+	binmode(READY, ':encoding(UTF-8)');
+	binmode(ERROR, ':encoding(UTF-8)');
+
+	# autoflush
+	select( (select(READY), $|++)[0] );
+	select( (select(ERROR), $|++)[0] );
+
+	my $kid = fork;
+	if ($kid == 0) {
+		goto CHLD;
+	}
+
+	close READY;
+	close ERROR;
+
+	# credit to GPT for the IO::Select code :]
+	#
+	# deadlock *may* happen if we block on READY, but
+	# ERROR is emitted before closing READY? :/  dunno.
+	#  I think this is a bit paranoid, but we'll see.
+	my $sel = IO::Select->new($ready, $error);
+	my %buf = map { $_ => '' } $ready, $error;
+	my $failed = 0;
+
+	while ($sel->count) {
+		for my $fh ($sel->can_read) {
+			my $n = sysread($fh, $buf{$fh}, PIPESIZE());
+			defined $n or die $cs->tagmsg($me => $cs->diag(
+				'sysread(%s): %m',
+				$fh == $ready ? 'READY' : 'ERROR'));
+
+			if ($n == 0) {
+				$sel->remove($fh);
+				close $fh;
+				next;
+			}
+
+			print STDERR Encode::decode(
+				'UTF-8', $buf{$fh},
+				(Encode::FB_CROAK() |
+					Encode::STOP_AT_PARTIAL()) &
+				~Encode::LEAVE_SRC(),
+			);
+
+			$failed = 1 if $fh == $error;
+		}
+	}
+
+	if ($failed) {
+		waitpid $kid, 0;
+	} else {
+		$? = 0;
+	}
+	$! = 0;
+	suicide;
+
+CHLD:
+	$SIG{__DIE__} = sub {
+		{
+			local $!;
+			close READY;
+			print ERROR @_;
+		}
+		suicide;
+	};
+	$SIG{__WARN__} = sub {
+		print READY @_;
+	};
+	$code->();
+
+	# We should not survive past here...
+	# but eh.
+	suicide;
+}
+
+sub ready
+{
+	close READY;
+	close ERROR;
+}
+
+1;
