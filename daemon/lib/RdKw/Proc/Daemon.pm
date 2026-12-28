@@ -113,7 +113,7 @@ CHLD:
 	close $ready;
 	close $error;
 
-	eval {
+	my $ok = eval {
 		POSIX::setsid() != -1
 			or die $cs->tagmsg($me => $cs->diag('setsid: %m'));
 
@@ -121,13 +121,20 @@ CHLD:
 			print READY @_;
 		};
 		$code->();
+		1;
 	};
 
-	if ($@) {
-		local $!;
-		print ERROR $@;
-		close ERROR;
-		close READY;
+	unless ($ok) {
+		if (defined fileno(ERROR)) {
+			# error before ready()
+			local $!;
+			print ERROR $@;
+			close ERROR;
+			close READY;
+		} else {
+			# error after ready()
+			die $@;
+		}
 	}
 
 	# We should not survive past here...
