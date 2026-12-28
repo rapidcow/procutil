@@ -78,7 +78,8 @@ sub daemon (&)
 
 	while ($sel->count) {
 		for my $fh ($sel->can_read) {
-			my $n = sysread($fh, $buf{$fh}, PIPESIZE());
+			my $n = sysread($fh, $buf{$fh}, PIPESIZE(),
+				length $buf{$fh});
 			defined $n or die $cs->tagmsg($me => $cs->diag(
 				'sysread(%s): %m',
 				$fh == $ready ? 'READY' : 'ERROR'));
