@@ -138,6 +138,9 @@ sub ready
 {
 	close READY;
 	close ERROR;
+
+	delete $SIG{__WARN__};
+	delete $SIG{__DIE__};
 }
 
 1;
