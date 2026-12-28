@@ -38,9 +38,32 @@ sub voidstd
 
 sub suicide
 {
-	exit $! if $!;
-	POSIX::raise($? & 127) if $? & 127;
-	exit $? >> 8;
+	my $status = @_ ? shift : $?;
+	my $sig = $status & 127;
+
+	if ($sig) {
+		my @names = split ' ', $Config{sig_name};
+		my @nums  = split ' ', $Config{sig_num};
+		my %names;  @names{@nums} = @names;
+
+		unless ($sig == POSIX::SIGKILL() ||
+		        $sig == POSIX::SIGSTOP())
+		{
+			$SIG{$names{$sig}} = 'DEFAULT';
+		}
+
+		POSIX::sigprocmask(
+			POSIX::SIG_UNBLOCK(),
+			POSIX::SigSet->new($sig),
+		);
+
+		POSIX::raise($sig);
+
+		# Fallback, should raise() fail or return.
+		exit(128 + $sig);
+	}
+
+	exit($status >> 8);
 }
 
 sub daemon (&)
