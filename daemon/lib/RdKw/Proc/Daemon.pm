@@ -108,8 +108,8 @@ sub daemon (&)
 	} else {
 		$? = 0;
 	}
-	$! = 0;
-	goto &suicide;
+
+	return $?;
 
 CHLD:
 	close $ready;
