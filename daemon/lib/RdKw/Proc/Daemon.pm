@@ -28,9 +28,11 @@ sub voidstd
 		or die $cs->tagmsg($me => $cs->diag('open(/dev/null): %m'));
 	open STDIN, '<&', $void
 		or die $cs->tagmsg($me => $cs->diag('dup(STDIN, /dev/null): %m'));
-	open STDOUT, '>&', $void
+	# Suppress meaningless "Wide character in %s" warnings;
+	# these are void streams anyways, be it bytes or runes.
+	open STDOUT, '>&:utf8', $void
 		or die $cs->tagmsg($me => $cs->diag('dup(STDOUT, /dev/null): %m'));
-	open STDERR, '>&', $void
+	open STDERR, '>&:utf8', $void
 		or die $cs->tagmsg($me => $cs->diag('dup(STDERR, /dev/null): %m'));
 }
 
