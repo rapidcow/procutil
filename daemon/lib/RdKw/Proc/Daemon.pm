@@ -139,8 +139,6 @@ CHLD:
 		}
 	}
 
-	# We should not survive past here...
-	# but eh.
 	suicide;
 }
 
