@@ -38,7 +38,7 @@ sub suicide
 {
 	exit $! if $!;
 	POSIX::raise($? & 127) if $? & 127;
-	exit $? << 8;
+	exit $? >> 8;
 }
 
 sub daemon (&)
