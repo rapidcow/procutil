@@ -59,6 +59,7 @@ sub daemon (&)
 	select( (select(ERROR), $|++)[0] );
 
 	my $kid = fork;
+	defined $kid or die $cs->tagmsg($me => $cs->diag('fork: %m'));
 	if ($kid == 0) {
 		goto CHLD;
 	}
