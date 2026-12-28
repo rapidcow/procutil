@@ -113,21 +113,22 @@ CHLD:
 	close $ready;
 	close $error;
 
-	POSIX::setsid() != -1
-		or die $cs->tagmsg($me => $cs->diag('setsid: %m'));
+	eval {
+		POSIX::setsid() != -1
+			or die $cs->tagmsg($me => $cs->diag('setsid: %m'));
 
-	$SIG{__DIE__} = sub {
-		{
-			local $!;
-			close READY;
-			print ERROR @_;
-		}
-		suicide;
+		local $SIG{__WARN__} = sub {
+			print READY @_;
+		};
+		$code->();
 	};
-	$SIG{__WARN__} = sub {
-		print READY @_;
-	};
-	$code->();
+
+	if ($@) {
+		local $!;
+		print ERROR $@;
+		close ERROR;
+		close READY;
+	}
 
 	# We should not survive past here...
 	# but eh.
@@ -138,9 +139,7 @@ sub ready
 {
 	close READY;
 	close ERROR;
-
 	delete $SIG{__WARN__};
-	delete $SIG{__DIE__};
 }
 
 1;
