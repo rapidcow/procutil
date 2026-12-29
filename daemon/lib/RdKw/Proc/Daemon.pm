@@ -4,6 +4,7 @@
 # to have my own pre-fork code :/)
 
 package RdKw::Proc::Daemon;
+# $Id: Daemon.pm 2026-12-28 11:32:23 -0600 rapidcow $
 
 use strict;
 use warnings;
