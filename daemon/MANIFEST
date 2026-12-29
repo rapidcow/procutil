@@ -1,0 +1,4 @@
+MANIFEST
+Makefile.PL
+lib/RdKw/Proc/Daemon.pm
+t/00-load.t
